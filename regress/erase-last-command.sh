@@ -62,4 +62,20 @@ outA
 P2$ longcmd
 running'
 
+# A multi-line command marks its continuation lines with OSC 133;A;k=s (a
+# secondary prompt). Those lines are not command starts, so the whole multi-line
+# command is erased as one block, not just its last continuation line.
+MULTI='\033]133;A\aP1$ done0\r\n\033]133;C\aoutA\r\n\033]133;D\a'
+MULTI=$MULTI'\033]133;A\aP2$ for i in a b; do\r\n'
+MULTI=$MULTI'\033]133;A;k=s\a> echo $i\r\n'
+MULTI=$MULTI'\033]133;A;k=s\a> done\r\n'
+MULTI=$MULTI'\033]133;C\aa\r\nb\r\n\033]133;D\a'
+MULTI=$MULTI'\033]133;A\aP3$ '
+
+start_pane elc 40 14 "$MULTI"
+$TMUX erase-last-command -t elc:
+check_capture elc 'P1$ done0
+outA
+P3$'
+
 exit $exit_status
