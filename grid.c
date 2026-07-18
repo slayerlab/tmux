@@ -471,6 +471,56 @@ grid_remove_history(struct grid *gd, u_int ny)
 }
 
 /*
+ * Remove ny lines starting at absolute row py, closing the gap by shifting the
+ * lines below up over them. The removed range may straddle the history/screen
+ * boundary: hsize shrinks by the number of removed history lines and the screen
+ * is kept at sy lines by leaving blank lines at its bottom. Used to erase a
+ * completed command block (see cmd-erase-last-command.c).
+ */
+void
+grid_remove_lines(struct grid *gd, u_int py, u_int ny)
+{
+	u_int	total = gd->hsize + gd->sy;
+	u_int	ny_hist, remaining;
+
+	if (ny == 0 || py >= total)
+		return;
+	if (ny > total - py)
+		ny = total - py;
+
+	/* Work out how many of the removed lines were in the history. */
+	if (py < gd->hsize) {
+		ny_hist = gd->hsize - py;
+		if (ny_hist > ny)
+			ny_hist = ny;
+	} else
+		ny_hist = 0;
+
+	/* The surviving line above must not wrap into removed cells. */
+	if (py > 0)
+		gd->linedata[py - 1].flags &= ~GRID_LINE_WRAPPED;
+
+	/* Free the removed lines then move the tail up over them. */
+	grid_free_lines(gd, py, ny);
+	remaining = total - (py + ny);
+	memmove(&gd->linedata[py], &gd->linedata[py + ny],
+	    remaining * (sizeof *gd->linedata));
+	memset(&gd->linedata[total - ny], 0, ny * (sizeof *gd->linedata));
+
+	/*
+	 * Shrink the history by the removed history lines; the screen keeps sy
+	 * lines because the memset above left ny_vis blank lines at its bottom.
+	 */
+	gd->hsize -= ny_hist;
+	gd->linedata = xreallocarray(gd->linedata, gd->hsize + gd->sy,
+	    sizeof *gd->linedata);
+
+	if (gd->hscrolled > gd->hsize)
+		gd->hscrolled = gd->hsize;
+	gd->scroll_generation++;
+}
+
+/*
  * Scroll the entire visible screen, moving one line into the history. Just
  * allocate a new line at the bottom and move the history size indicator.
  */

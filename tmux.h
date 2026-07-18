@@ -3454,6 +3454,7 @@ const char *grid_cell_flags_string(int);
 const char *grid_cell_attr_string(int);
 void	 grid_collect_history(struct grid *, int);
 void	 grid_remove_history(struct grid *, u_int );
+void	 grid_remove_lines(struct grid *, u_int, u_int);
 void	 grid_scroll_history(struct grid *, u_int);
 void	 grid_scroll_history_region(struct grid *, u_int, u_int, u_int);
 void	 grid_clear_history(struct grid *);
