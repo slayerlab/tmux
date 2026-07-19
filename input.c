@@ -3232,6 +3232,27 @@ input_fire_command_event(struct window_pane *wp, const char *name)
 	events_fire(name, ep);
 }
 
+/*
+ * Check for the OSC 133 "k=s" parameter, which marks a secondary (continuation)
+ * prompt, as emitted on the PS2 lines of a multi-line command. Such a line does
+ * not start a new command and must not be marked as a prompt start, otherwise
+ * prompt navigation and command selection treat each continuation line as its
+ * own command.
+ */
+static int
+input_osc_133_secondary(const char *p)
+{
+	const char	*cp = p;
+
+	while ((cp = strchr(cp, ';')) != NULL) {
+		cp++;
+		if (strncmp(cp, "k=s", 3) == 0 &&
+		    (cp[3] == '\0' || cp[3] == ';'))
+			return (1);
+	}
+	return (0);
+}
+
 /* Handle the OSC 133 sequence. */
 static void
 input_osc_133(struct input_ctx *ictx, const char *p)
@@ -3248,6 +3269,8 @@ input_osc_133(struct input_ctx *ictx, const char *p)
 
 	switch (*p) {
 	case 'A':
+		if (input_osc_133_secondary(p))
+			break;
 		if (gl != NULL)
 			gl->flags |= GRID_LINE_START_PROMPT;
 		if (wp != NULL) {
